@@ -1,4 +1,5 @@
 use std::env;
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -165,19 +166,47 @@ fn build_libusb_cmake(libusb_cmake_dir: &PathBuf) -> PathBuf {
     dst
 }
 
-fn copy_dll_to_output(dll_path: &Path) {
+/// Resolves the directory that holds the artifacts for the active Cargo
+/// profile (for example `target/release` or `target/<triple>/release`).
+///
+/// Cargo's build directory layout is not stable across versions
+/// (`build/<package>-<hash>/out` in older releases, `build/<package>/<hash>/out`
+/// in newer ones), so counting ancestors from `OUT_DIR` breaks whenever the
+/// layout changes. Locate the nearest `build` ancestor and use its parent
+/// instead, which is how `tauri-build` resolves the same directory.
+fn target_profile_dir() -> PathBuf {
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR not set"));
-    let target_dir = out_dir
+    out_dir
         .ancestors()
-        .nth(3)
-        .expect("Failed to find target directory");
+        .find(|path| path.file_name() == Some(OsStr::new("build")))
+        .and_then(Path::parent)
+        .expect("failed to resolve the target profile directory from OUT_DIR")
+        .to_path_buf()
+}
 
-    if let Some(dll_name) = dll_path.file_name() {
-        let dest_path = target_dir.join(dll_name);
-        if dll_path.exists() {
-            let _ = fs::copy(dll_path, &dest_path);
-        }
-    }
+/// Copies a built shared library next to the compiled artifacts so executables
+/// can load it from their own directory, and returns the copied path.
+///
+/// The returned path is published through `links` metadata
+/// (`cargo:KEY=VALUE`, consumed downstream as `DEP_<links>_<KEY>`) so dependents
+/// can locate the artifact without guessing Cargo's build directory layout.
+/// Failing loudly here is intentional: silently skipping the copy produces an
+/// application that cannot load its USB backend.
+fn copy_shared_library_to_output(lib_path: &Path) -> PathBuf {
+    let file_name = lib_path
+        .file_name()
+        .unwrap_or_else(|| panic!("{} has no file name", lib_path.display()));
+    let dest_path = target_profile_dir().join(file_name);
+
+    fs::copy(lib_path, &dest_path).unwrap_or_else(|error| {
+        panic!(
+            "failed to copy {} to {}: {error}",
+            lib_path.display(),
+            dest_path.display()
+        )
+    });
+
+    dest_path
 }
 
 fn find_built_dll(build_dir: &Path) -> Option<PathBuf> {
@@ -301,18 +330,41 @@ fn main() {
     } else {
         let build_dir = build_libusb_cmake(&libusb_cmake_dir);
 
+        // Publish the shared library path through `links` metadata so
+        // dependents (for example the Tauri app build script that bundles the
+        // DLL as a resource) can find the artifact deterministically. Cargo
+        // guarantees the producing build script runs first for direct
+        // dependents of this `links` package.
         if target_os == "windows" {
-            if let Some(dll_path) = find_built_dll(&build_dir) {
-                copy_dll_to_output(&dll_path);
-            }
+            let dll_path = find_built_dll(&build_dir).unwrap_or_else(|| {
+                panic!(
+                    "libusb was built as a shared library but libusb-1.0.dll \
+                     was not found under {}",
+                    build_dir.display()
+                )
+            });
+            let dest_path = copy_shared_library_to_output(&dll_path);
+            println!("cargo:libusb_shared_lib={}", dest_path.display());
         } else if target_os == "macos" {
-            if let Some(dylib_path) = find_built_dylib(&build_dir) {
-                copy_dll_to_output(&dylib_path);
-            }
+            let dylib_path = find_built_dylib(&build_dir).unwrap_or_else(|| {
+                panic!(
+                    "libusb was built as a shared library but libusb-1.0.dylib \
+                     was not found under {}",
+                    build_dir.display()
+                )
+            });
+            let dest_path = copy_shared_library_to_output(&dylib_path);
+            println!("cargo:libusb_shared_lib={}", dest_path.display());
         } else if target_os == "linux" {
-            if let Some(so_path) = find_built_so(&build_dir) {
-                copy_dll_to_output(&so_path);
-            }
+            let so_path = find_built_so(&build_dir).unwrap_or_else(|| {
+                panic!(
+                    "libusb was built as a shared library but libusb-1.0.so \
+                     was not found under {}",
+                    build_dir.display()
+                )
+            });
+            let dest_path = copy_shared_library_to_output(&so_path);
+            println!("cargo:libusb_shared_lib={}", dest_path.display());
         }
         None
     };
