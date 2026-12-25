@@ -14,25 +14,25 @@
  * stay in sync with their layouts below.
  */
 const uint32_t sunxi_efex_aarch64_payload_readl[] = {
-		WARP_INST(0xd508751f), /* ic iallu */
-		WARP_INST(0xd5033f9f), /* dsb sy */
-		WARP_INST(0xd5033fdf), /* isb */
-		WARP_INST(0x180000a0), /* ldr w0, [pc, #20] */
-		WARP_INST(0x100000a1), /* adr x1, [pc, #20] */
-		WARP_INST(0xb9400002), /* ldr w2, [x0] */
-		WARP_INST(0xb9000022), /* str w2, [x1] */
-		WARP_INST(0xd65f03c0), /* ret */
+		WARP_INST(0b11010101000010000111010100011111), /* ic iallu */
+		WARP_INST(0b11010101000000110011111110011111), /* dsb sy */
+		WARP_INST(0b11010101000000110011111111011111), /* isb */
+		WARP_INST(0b00011000000000000000000010100000), /* ldr w0, [pc, #20] */
+		WARP_INST(0b00010000000000000000000010100001), /* adr x1, [pc, #20] */
+		WARP_INST(0b10111001010000000000000000000010), /* ldr w2, [x0] */
+		WARP_INST(0b10111001000000000000000000100010), /* str w2, [x1] */
+		WARP_INST(0b11010110010111110000001111000000), /* ret */
 };
 
 const uint32_t sunxi_efex_aarch64_payload_writel[] = {
-		WARP_INST(0xd508751f), /* ic iallu */
-		WARP_INST(0xd5033f9f), /* dsb sy */
-		WARP_INST(0xd5033fdf), /* isb */
-		WARP_INST(0x180000a0), /* ldr w0, [pc, #20] */
-		WARP_INST(0x180000a1), /* ldr w1, [pc, #20] */
-		WARP_INST(0xb9400022), /* ldr w2, [x1] */
-		WARP_INST(0xb9000002), /* str w2, [x0] */
-		WARP_INST(0xd65f03c0), /* ret */
+		WARP_INST(0b11010101000010000111010100011111), /* ic iallu */
+		WARP_INST(0b11010101000000110011111110011111), /* dsb sy */
+		WARP_INST(0b11010101000000110011111111011111), /* isb */
+		WARP_INST(0b00011000000000000000000010100000), /* ldr w0, [pc, #20] */
+		WARP_INST(0b00011000000000000000000010100001), /* ldr w1, [pc, #20] */
+		WARP_INST(0b10111001010000000000000000100010), /* ldr w2, [x1] */
+		WARP_INST(0b10111001000000000000000000000010), /* str w2, [x0] */
+		WARP_INST(0b11010110010111110000001111000000), /* ret */
 };
 
 // Function to read a 32-bit value from the specified address for AArch64
