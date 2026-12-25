@@ -33,3 +33,9 @@ add_executable_with_libraries(scan_device test/scan_device.c)
 add_executable_with_libraries(fel_test test/fel_test.c)
 add_executable_with_libraries(fes_test test/fes_test.c)
 add_executable_with_libraries(fes_flash test/fes_flash.c)
+
+add_executable(aarch64_payload_test
+        test/aarch64_payload_test.c
+        src/arch/aarch64.c
+)
+target_include_directories(aarch64_payload_test PRIVATE includes)
